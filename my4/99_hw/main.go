@@ -6,18 +6,9 @@ import (
 	"io"
 	"log"
 	"net/http"
-	"net/url"
 	"os"
+	"strings"
 )
-
-// dataset, err := io.ReadAll(file)
-// if err != nil {
-// 	log.Fatal("Error while reading file")
-// }
-
-// var users UsersXML
-// xml.Unmarshal(dataset, &users)
-// fmt.Println(users)
 
 var serverToken = "123"
 
@@ -29,15 +20,18 @@ type UserXML struct {
 	About     string `xml:"about"`
 }
 
-type UsersXML struct {
-	Users []UserXML `xml:"row"`
+func isValidUser(user *UserXML, r *http.Request) bool {
+	query := r.FormValue("query")
+
+	name := user.FirstName + " " + user.LastName
+	if strings.Contains(name, query) || strings.Contains(user.About, query) {
+		return true
+	}
+
+	return false
 }
 
-func isValidUser(user *UserXML, form url.Values) bool {
-	return true
-}
-
-func getQueryResult(file io.Reader, form url.Values) ([]UserXML, error) {
+func getQueryResult(file io.Reader, r *http.Request) ([]UserXML, error) {
 	var user UserXML
 	var result = make([]UserXML, 0, 35)
 	d := xml.NewDecoder(file)
@@ -53,7 +47,7 @@ func getQueryResult(file io.Reader, form url.Values) ([]UserXML, error) {
 			if err != nil {
 				return nil, fmt.Errorf("Error while decoding: %w", err)
 			}
-			if isValidUser(&user, form) {
+			if isValidUser(&user, r) {
 				result = append(result, user)
 			}
 		}
@@ -68,7 +62,6 @@ func handler(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)
 		return
 	}
-	r.ParseForm()
 
 	file, err := os.Open("dataset.xml")
 	if err != nil {
@@ -76,7 +69,7 @@ func handler(w http.ResponseWriter, r *http.Request) {
 	}
 	defer file.Close()
 
-	result, err := getQueryResult(file, r.Form)
+	result, err := getQueryResult(file, r)
 	fmt.Println(result)
 }
 
@@ -93,7 +86,7 @@ func main() {
 		URL:         "http://localhost:8080",
 	}
 	req := SearchRequest{
-		Query:      "test",
+		Query:      "Boyd Wolf",
 		OrderField: "",
 		OrderBy:    OrderByAsc,
 		Limit:      10,
