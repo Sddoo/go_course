@@ -34,7 +34,7 @@ type UsersXML struct {
 }
 
 func isValidUser(user *UserXML, form url.Values) bool {
-
+	return true
 }
 
 func getQueryResult(file io.Reader, form url.Values) ([]UserXML, error) {
@@ -47,17 +47,15 @@ func getQueryResult(file io.Reader, form url.Values) ([]UserXML, error) {
 		if err != nil {
 			break
 		}
-		start, ok := token.(xml.StartElement)
-		if !ok || start.Name.Local != "row" {
-			return nil, fmt.Errorf("Invalid token: %w", err)
-		}
-		err = d.DecodeElement(&user, &start)
-		if err != nil {
-			return nil, fmt.Errorf("Error while decoding: %w", err)
-		}
 
-		if isValidUser(&user, form) {
-			result = append(result, user)
+		if start, ok := token.(xml.StartElement); ok && start.Name.Local == "row" {
+			err := d.DecodeElement(&user, &start)
+			if err != nil {
+				return nil, fmt.Errorf("Error while decoding: %w", err)
+			}
+			if isValidUser(&user, form) {
+				result = append(result, user)
+			}
 		}
 	}
 	return result, nil
@@ -79,6 +77,7 @@ func handler(w http.ResponseWriter, r *http.Request) {
 	defer file.Close()
 
 	result, err := getQueryResult(file, r.Form)
+	fmt.Println(result)
 }
 
 func SearchServer() {
