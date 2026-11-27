@@ -2,23 +2,26 @@ package main
 
 import (
 	"fmt"
-	"sync"
+	"net/http"
 )
 
+func handler(w http.ResponseWriter, r *http.Request) {
+	fmt.Fprintln(w, "Main page")
+}
+
 func main() {
-	var counters = map[int]int{}
-	mu := &sync.Mutex{}
-	for i := 0; i < 5; i++ {
-		go func(counters map[int]int, th int) {
-			for j := 0; j < 5; j++ {
-				mu.Lock()
-				counters[th*10+j]++
-				mu.Unlock()
-			}
-		}(counters, i)
-	}
-	fmt.Scanln()
-	// mu.Lock()
-	fmt.Println("counters result", counters)
-	// mu.Unlock()
+	http.HandleFunc("/page",
+		func(w http.ResponseWriter, r *http.Request) {
+			fmt.Fprintln(w, "Single page:", r.URL.String())
+		})
+
+	http.HandleFunc("/pages/",
+		func(w http.ResponseWriter, r *http.Request) {
+			fmt.Fprintln(w, "Multiple pages:", r.URL.String())
+		})
+
+	http.HandleFunc("/", handler)
+
+	fmt.Println("starting server at :8080")
+	http.ListenAndServe(":8080", nil)
 }
