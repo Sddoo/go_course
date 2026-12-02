@@ -15,12 +15,28 @@ type TestCase struct {
 	IsError bool
 }
 
+func convertUsers(usersXML []UserXML) []User {
+	allUsers := make([]User, len(usersXML))
+
+	for i, user := range usersXML {
+		allUsers[i].Id = user.Id
+		allUsers[i].Name = user.Name
+		allUsers[i].Age = user.Age
+		allUsers[i].About = user.About
+		allUsers[i].Gender = user.Gender
+	}
+
+	return allUsers
+}
+
 func TestFindUsers(t *testing.T) {
 	ts := httptest.NewServer(http.HandlerFunc(SearchServer))
 	sc := SearchClient{
 		AccessToken: ServerToken,
 		URL:         ts.URL,
 	}
+	allUsersXML, _ := GetQueryUsers("")
+	allUsers := convertUsers(allUsersXML)
 
 	cases := []TestCase{
 		{
@@ -37,11 +53,8 @@ func TestFindUsers(t *testing.T) {
 			ID: "default",
 			SC: &sc,
 			Request: &SearchRequest{
-				Query:      "Boyd Wolf",
-				OrderField: "",
-				OrderBy:    OrderByAsc,
-				Limit:      10,
-				Offset:     0,
+				Query: "Boyd Wolf",
+				Limit: 10, // при лимите 0 ломается
 			},
 			Result: &SearchResponse{
 				Users: []User{{
@@ -51,6 +64,36 @@ func TestFindUsers(t *testing.T) {
 					About:  "Nulla cillum enim voluptate consequat laborum esse excepteur occaecat commodo nostrud excepteur ut cupidatat. Occaecat minim incididunt ut proident ad sint nostrud ad laborum sint pariatur. Ut nulla commodo dolore officia. Consequat anim eiusmod amet commodo eiusmod deserunt culpa. Ea sit dolore nostrud cillum proident nisi mollit est Lorem pariatur. Lorem aute officia deserunt dolor nisi aliqua consequat nulla nostrud ipsum irure id deserunt dolore. Minim reprehenderit nulla exercitation labore ipsum.\n",
 					Gender: "male",
 				}},
+			},
+			IsError: false,
+		},
+		{
+			ID: "negative limit",
+			SC: &sc,
+			Request: &SearchRequest{
+				Limit: -5,
+			},
+			Result:  nil,
+			IsError: true,
+		},
+		{
+			ID: "negative offset",
+			SC: &sc,
+			Request: &SearchRequest{
+				Offset: -5,
+			},
+			Result:  nil,
+			IsError: true,
+		},
+		{
+			ID: "huge limit",
+			SC: &sc,
+			Request: &SearchRequest{
+				Limit: 45,
+			},
+			Result: &SearchResponse{
+				Users:    allUsers[0:25],
+				NextPage: true,
 			},
 			IsError: false,
 		},

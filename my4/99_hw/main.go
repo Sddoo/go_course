@@ -4,8 +4,6 @@ import (
 	"encoding/json"
 	"encoding/xml"
 	"fmt"
-	"io"
-	"log"
 	"net/http"
 	"os"
 	"slices"
@@ -26,24 +24,33 @@ type UserXML struct {
 	Name   string `xml:"name"`
 }
 
+func throwError(w http.ResponseWriter, statusCode int, errorMessage string) {
+	w.WriteHeader(statusCode)
+	w.Write([]byte(errorMessage))
+}
+
 func getUserName(user *UserXML) string {
 	return user.FirstName + " " + user.LastName
 }
 
-func isValidUser(user *UserXML, r *http.Request) bool {
-	query := r.FormValue("query")
-
-	if strings.Contains(getUserName(user), query) || strings.Contains(user.About, query) {
-		user.Name = getUserName(user)
+func isValidUser(user *UserXML, query string) bool {
+	if strings.Contains(user.Name, query) || strings.Contains(user.About, query) {
 		return true
 	}
 
 	return false
 }
 
-func getQueryResult(file io.Reader, r *http.Request) ([]UserXML, error) {
+func GetQueryUsers(query string) ([]UserXML, error) {
 	var user UserXML
 	var result = make([]UserXML, 0, 35)
+
+	file, err := os.Open("dataset.xml")
+	if err != nil {
+		return nil, fmt.Errorf("Error while opening file")
+	}
+	defer file.Close()
+
 	d := xml.NewDecoder(file)
 
 	for {
@@ -57,7 +64,8 @@ func getQueryResult(file io.Reader, r *http.Request) ([]UserXML, error) {
 			if err != nil {
 				return nil, fmt.Errorf("Error while decoding: %w", err)
 			}
-			if isValidUser(&user, r) {
+			user.Name = getUserName(&user)
+			if isValidUser(&user, query) {
 				result = append(result, user)
 			}
 		}
@@ -108,12 +116,12 @@ func getPage(users []UserXML, r *http.Request) ([]UserXML, error) {
 		return nil, fmt.Errorf("Invalid offset size")
 	}
 
-	if limit == 0 || limit > len(users)-offset {
+	if limit <= 0 || limit > len(users)-offset {
 		limit = len(users) - offset
 	}
 
 	if offset+limit > len(users) {
-		return nil, fmt.Errorf("Invalid offset and range combination")
+		return nil, fmt.Errorf("Invalid offset and limit range combination")
 	}
 
 	return users[offset : offset+limit], nil
@@ -127,25 +135,23 @@ func SearchServer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	file, err := os.Open("dataset.xml")
+	query := r.FormValue("query")
+	result, err := GetQueryUsers(query)
 	if err != nil {
-		log.Fatal("Error while opening file")
-	}
-	defer file.Close()
-
-	result, err := getQueryResult(file, r)
-	if err != nil {
-		log.Fatal("getQueryResult error: ", err)
+		throwError(w, http.StatusInternalServerError, fmt.Sprintln("getQueryResult error: ", err))
+		return
 	}
 	result = sortUsers(result, r)
 	result, err = getPage(result, r)
 	if err != nil {
-		log.Fatal("getPage error: ", err)
+		throwError(w, http.StatusBadRequest, fmt.Sprintln("getPage error: ", err))
+		return
 	}
 
 	data, err := json.Marshal(result)
 	if err != nil {
-		log.Fatal("error while marshalling: ", err)
+		throwError(w, http.StatusInternalServerError, fmt.Sprintln("error while marshalling", err))
+		return
 	}
 	w.Write(data)
 }
