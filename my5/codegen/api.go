@@ -75,6 +75,19 @@ type NewUser struct {
 	ID uint64 `json:"id"`
 }
 
+// func (h *MyApi ) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+// 	path := r.URL.Path
+// 	if path == "/user/profile" {
+// 		h.wrapperProfile(w, r)
+// 	} else if path == "/user/create" && r.Method == http.MethodPost {
+// 		checkMethod()
+// 		checkAuth()
+// 		h.wrapperCreate(w, r)
+// 	} else {
+// 		w.WriteHeader(http.StatusNotFound)
+// 	}
+// }
+
 // apigen:api {"url": "/user/profile", "auth": false}
 func (srv *MyApi) Profile(ctx context.Context, in ProfileParams) (*User, error) {
 
