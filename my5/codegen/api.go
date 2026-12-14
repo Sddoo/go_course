@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"strings"
 	"sync"
 )
 
@@ -75,18 +76,32 @@ type NewUser struct {
 	ID uint64 `json:"id"`
 }
 
-// func (h *MyApi ) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-// 	path := r.URL.Path
-// 	if path == "/user/profile" {
-// 		h.wrapperProfile(w, r)
-// 	} else if path == "/user/create" && r.Method == http.MethodPost {
-// 		checkMethod()
-// 		checkAuth()
-// 		h.wrapperCreate(w, r)
-// 	} else {
-// 		w.WriteHeader(http.StatusNotFound)
-// 	}
-// }
+func (h *MyApi) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	path := r.URL.Path
+	switch {
+	case path == "/user/profile":
+		h.wrapperProfile(w, r)
+	case path == "/user/create" && r.Method == http.MethodPost:
+		checkAuth(r)
+		h.wrapperCreate(w, r)
+	default:
+		w.WriteHeader(http.StatusNotFound)
+	}
+}
+
+func (h *MyApi) wrapperProfile(w http.ResponseWriter, r *http.Request) {
+	params := h.getProfileParams(r)
+	err := h.validateProfileParams(params)
+	h.Profile(nil, nil)
+}
+
+func (h *MyApi) getProfileParams(r *http.Request) *ProfileParams {
+	params := &ProfileParams{}
+
+	params.Login = r.FormValue(strings.ToLower("Login"))
+
+	return params
+}
 
 // apigen:api {"url": "/user/profile", "auth": false}
 func (srv *MyApi) Profile(ctx context.Context, in ProfileParams) (*User, error) {
